@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrbitalLab — N-Body Gravity &amp; Slingshot Sandbox</title>
+  <link rel="stylesheet" href="./orbital-lab.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2">
+        <ellipse cx="18" cy="18" rx="14" ry="7" transform="rotate(-24 18 18)" />
+        <circle cx="18" cy="18" r="3.4" fill="currentColor" stroke="none" />
+        <circle cx="29" cy="13" r="2.2" fill="currentColor" stroke="none" />
+      </svg>
+      <div>
+        <div class="brand-title">OrbitalLab</div>
+        <div class="brand-sub">Orbital mechanics project</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="link-btn" id="notesBtn">Project notes</button>
+      <div class="divider-v"></div>
+      <span>Velocity Verlet integrator</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="top-bar">
+      <div class="hero">
+        <h1>N-Body Gravity &amp; Slingshot</h1>
+        <p>Choose an orbit preset, tweak one setting, and watch gravity reshape the path.</p>
+      </div>
+      <div class="preset-box">
+        <label for="presetSelect">Experiment preset</label>
+        <div class="preset-row">
+          <select id="presetSelect">
+            <option value="two_body">Two-body orbit (Circle → Hyperbola)</option>
+            <option value="slingshot">Gravitational slingshot</option>
+            <option value="figure8">Three-body figure-8</option>
+            <option value="binary">Binary star + planet</option>
+            <option value="chaos3">Chaotic 3-body system</option>
+          </select>
+          <button class="btn" id="resetBtn">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="canvas-col">
+        <div class="canvas-header">
+          <div class="canvas-title-wrap">
+            <span class="canvas-title">Orbit view</span>
+            <span class="badge" id="statusBadge">Running</span>
+          </div>
+          <div class="canvas-controls">
+            <button class="btn btn-primary" id="pauseBtn">Pause</button>
+            <button class="btn" id="clearTrailsBtn">Clear trails</button>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="orbitCanvas"></canvas>
+          <div class="hud-tag" id="hudTag">Two-body orbit</div>
+          <div class="hud-time" id="hudTime">t = 0.00 s</div>
+        </div>
+        <div class="energy-bar">
+          <div class="stat-card"><div class="stat-label">Kinetic (KE)</div><div class="stat-val" id="keVal">0.00</div></div>
+          <div class="stat-card"><div class="stat-label">Potential (PE)</div><div class="stat-val" id="peVal">0.00</div></div>
+          <div class="stat-card"><div class="stat-label">Total (E)</div><div class="stat-val" id="teVal">0.00</div></div>
+          <div class="stat-card"><div class="stat-label">Drift (ΔE%)</div><div class="stat-val" id="driftVal">0.000%</div></div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="lab">One-Slider Lab</button>
+          <button class="tab-btn" data-tab="bodies">Body Builder</button>
+        </div>
+
+        <div id="labPane">
+          <div class="section-head"><h2>One-slider experiment</h2></div>
+          <p class="helper" id="labDesc">Sweep launch velocity to turn a circular orbit into an ellipse, parabola, or hyperbola.</p>
+
+          <div class="control">
+            <div class="control-label"><span id="knobLabel">Launch speed scale</span><span class="unit" id="knobUnit">× v₀</span></div>
+            <div class="slider-row">
+              <input type="range" id="knobRange" min="0.4" max="1.6" step="0.02" value="1.0" />
+              <input type="number" id="knobNum" min="0.4" max="1.6" step="0.02" value="1.0" />
+            </div>
+            <div class="hint">Changing the slider resets the preset with the new value.</div>
+          </div>
+
+          <div class="control">
+            <div class="control-label"><span>Time step (dt)</span><span class="unit">sim/step</span></div>
+            <div class="slider-row">
+              <input type="range" id="dtRange" min="0.002" max="0.04" step="0.002" value="0.008" />
+              <input type="number" id="dtNum" min="0.002" max="0.04" step="0.002" value="0.008" />
+            </div>
+            <div class="hint">Raise dt to observe numerical energy drift.</div>
+          </div>
+
+          <label class="check-row"><input type="checkbox" id="showVel" checked /> Show velocity vectors (teal)</label>
+          <label class="check-row"><input type="checkbox" id="showAcc" /> Show acceleration vectors (coral)</label>
+          <label class="check-row"><input type="checkbox" id="showTrails" checked /> Show fading trails</label>
+        </div>
+
+        <div id="bodiesPane" style="display:none;">
+          <div class="section-head"><h2>Bodies</h2></div>
+          <p class="helper">Select a body to tweak its mass live during the simulation.</p>
+          <div class="body-list" id="bodyList"></div>
+          <div class="editor" id="bodyEditor"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="notesModal">
+    <div class="modal">
+      <h2>Project notes</h2>
+      <p><strong>OrbitalLab</strong> uses <strong>Velocity Verlet integration</strong> (a symplectic integrator) to conserve total mechanical energy far better than Euler's method:</p>
+      <ul>
+        <li>x(t+dt) = x(t) + v(t)dt + ½a(t)dt²</li>
+        <li>Compute a(t+dt) from Newtonian gravity with small softening ε</li>
+        <li>v(t+dt) = v(t) + ½(a(t) + a(t+dt))dt</li>
+      </ul>
+      <div style="text-align:right; margin-top:12px;">
+        <button class="btn btn-primary" id="closeNotesBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./orbital-lab.js"></script>
+</body>
+</html>

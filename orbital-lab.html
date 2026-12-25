@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrbitalLab — N-Body Gravity & Slingshot Sandbox</title>
+  <style>
+    :root {
+      --bg: #f8fbfc;
+      --surface: #ffffff;
+      --border: #d9e4e8;
+      --text: #102a30;
+      --muted: #5a7278;
+      --teal: #0f6d73;
+      --teal-dark: #0b5358;
+      --teal-soft: #e6f3f4;
+      --canvas-bg: #000000;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand svg { width: 32px; height: 32px; color: var(--teal); }
+    .brand-title { font-weight: 700; font-size: 16px; line-height: 1.1; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
+    .link-btn {
+      background: none; border: none; color: var(--teal); font-weight: 600;
+      cursor: pointer; font-size: 13px; padding: 4px 6px;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .divider-v { width: 1px; height: 16px; background: var(--border); }
+
+    main { max-width: 1360px; margin: 0 auto; padding: 20px 28px 36px; }
+
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 20px; margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .hero h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    .hero p { font-size: 14px; color: var(--muted); margin-top: 2px; }
+
+    .preset-box label {
+      display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px;
+    }
+    .preset-row { display: flex; gap: 8px; align-items: center; }
+
+    select, input[type="number"], button { font-family: inherit; font-size: 13px; border-radius: 6px; }
+    select, input[type="number"] {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 7px 10px; outline: none;
+    }
+    select:focus, input[type="number"]:focus { border-color: var(--teal); }
+
+    .btn {
+      padding: 7px 14px; border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #f0f6f8; }
+    .btn-primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn-primary:hover { background: var(--teal-dark); }
+
+    .workspace {
+      display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+
+    .canvas-col { display: flex; flex-direction: column; gap: 10px; }
+    .canvas-header { display: flex; align-items: center; justify-content: space-between; }
+    .canvas-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .canvas-title { font-weight: 700; font-size: 16px; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: var(--teal-soft); color: var(--teal);
+    }
+    .badge.paused { background: #fef3c7; color: #92400e; }
+    .canvas-controls { display: flex; gap: 8px; }
+
+    .canvas-wrap {
+      position: relative; background: var(--canvas-bg); border-radius: 8px;
+      overflow: hidden; border: 1px solid #162226; aspect-ratio: 16 / 10; width: 100%;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud-tag {
+      position: absolute; top: 12px; left: 12px;
+      background: rgba(255,255,255,0.12); color: #e2eef0;
+      font-size: 12px; padding: 4px 10px; border-radius: 4px; pointer-events: none;
+    }
+    .hud-time {
+      position: absolute; top: 12px; right: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; color: #d8e6e8; pointer-events: none;
+    }
+
+    .energy-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 12px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px;
+    }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px;
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--bg); padding: 4px; border-radius: 6px;
+      border: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .tab-btn {
+      padding: 6px 8px; border: none; background: transparent;
+      color: var(--muted); font-weight: 600; font-size: 13px;
+      border-radius: 4px; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface); color: var(--teal);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+    .section-head h2 { font-size: 15px; font-weight: 700; }
+    .helper { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+
+    .control { margin-bottom: 14px; }
+    .control-label {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 12px; font-weight: 600; margin-bottom: 6px;
+    }
+    .unit { font-weight: 400; color: var(--muted); font-size: 11px; }
+    .slider-row { display: flex; align-items: center; gap: 10px; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--teal); cursor: pointer; }
+    .slider-row input[type="number"] { width: 70px; text-align: right; padding: 5px 6px; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    .check-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 600; margin-bottom: 8px; cursor: pointer;
+    }
+    .check-row input { accent-color: var(--teal); }
+
+    .body-list {
+      display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px;
+      max-height: 180px; overflow-y: auto;
+    }
+    .body-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border: 1px solid var(--border);
+      border-radius: 6px; background: var(--bg); cursor: pointer; font-size: 13px;
+    }
+    .body-item.active { border-color: var(--teal); background: var(--teal-soft); }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+
+    .editor { border-top: 1px solid var(--border); padding-top: 14px; }
+    .editor h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(16,42,48,0.45);
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: 10px; max-width: 520px;
+      width: 100%; padding: 22px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .modal h2 { font-size: 18px; margin-bottom: 10px; }
+    .modal p, .modal li { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .modal ul { padding-left: 18px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2">
+        <ellipse cx="18" cy="18" rx="14" ry="7" transform="rotate(-24 18 18)" />
+        <circle cx="18" cy="18" r="3.4" fill="currentColor" stroke="none" />
+        <circle cx="29" cy="13" r="2.2" fill="currentColor" stroke="none" />
+      </svg>
+      <div>
+        <div class="brand-title">OrbitalLab</div>
+        <div class="brand-sub">Orbital mechanics project</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="link-btn" id="notesBtn">Project notes</button>
+      <div class="divider-v"></div>
+      <span>Velocity Verlet integrator</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="top-bar">
+      <div class="hero">
+        <h1>N-Body Gravity & Slingshot</h1>
+        <p>Choose an orbit preset, tweak one setting, and watch gravity reshape the path.</p>
+      </div>
+      <div class="preset-box">
+        <label for="presetSelect">Experiment preset</label>
+        <div class="preset-row">
+          <select id="presetSelect">
+            <option value="two_body">Two-body orbit (Circle → Hyperbola)</option>
+            <option value="slingshot">Gravitational slingshot</option>
+            <option value="figure8">Three-body figure-8</option>
+            <option value="binary">Binary star + planet</option>
+            <option value="chaos3">Chaotic 3-body system</option>
+          </select>
+          <button class="btn" id="resetBtn">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="canvas-col">
+        <div class="canvas-header">
+          <div class="canvas-title-wrap">
+            <span class="canvas-title">Orbit view</span>
+            <span class="badge" id="statusBadge">Running</span>
+          </div>
+          <div class="canvas-controls">
+            <button class="btn btn-primary" id="pauseBtn">Pause</button>
+            <button class="btn" id="clearTrailsBtn">Clear trails</button>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="orbitCanvas"></canvas>
+          <div class="hud-tag" id="hudTag">Two-body orbit</div>
+          <div class="hud-time" id="hudTime">t = 0.00 s</div>
+        </div>
+        <div class="energy-bar">
+          <div class="stat-card"><div class="stat-label">Kinetic (KE)</div><div class="stat-val" id="keVal">0.00</div></div>
+          <div class="stat-card"><div class="stat-label">Potential (PE)</div><div class="stat-val" id="peVal">0.00</div></div>
+          <div class="stat-card"><div class="stat-label">Total (E)</div><div class="stat-val" id="teVal">0.00</div></div>
+          <div class="stat-card"><div class="stat-label">Drift (ΔE%)</div><div class="stat-val" id="driftVal">0.000%</div></div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="lab">One-Slider Lab</button>
+          <button class="tab-btn" data-tab="bodies">Body Builder</button>
+        </div>
+
+        <div id="labPane">
+          <div class="section-head"><h2>One-slider experiment</h2></div>
+          <p class="helper" id="labDesc">Sweep launch velocity to turn a circular orbit into an ellipse, parabola, or hyperbola.</p>
+
+          <div class="control">
+            <div class="control-label"><span id="knobLabel">Launch speed scale</span><span class="unit" id="knobUnit">× v₀</span></div>
+            <div class="slider-row">
+              <input type="range" id="knobRange" min="0.4" max="1.6" step="0.02" value="1.0" />
+              <input type="number" id="knobNum" min="0.4" max="1.6" step="0.02" value="1.0" />
+            </div>
+            <div class="hint">Changing the slider resets the preset with the new value.</div>
+          </div>
+
+          <div class="control">
+            <div class="control-label"><span>Time step (dt)</span><span class="unit">sim/step</span></div>
+            <div class="slider-row">
+              <input type="range" id="dtRange" min="0.002" max="0.04" step="0.002" value="0.008" />
+              <input type="number" id="dtNum" min="0.002" max="0.04" step="0.002" value="0.008" />
+            </div>
+            <div class="hint">Raise dt to observe numerical energy drift.</div>
+          </div>
+
+          <label class="check-row"><input type="checkbox" id="showVel" checked /> Show velocity vectors (teal)</label>
+          <label class="check-row"><input type="checkbox" id="showAcc" /> Show acceleration vectors (coral)</label>
+          <label class="check-row"><input type="checkbox" id="showTrails" checked /> Show fading trails</label>
+        </div>
+
+        <div id="bodiesPane" style="display:none;">
+          <div class="section-head"><h2>Bodies</h2></div>
+          <p class="helper">Select a body to tweak its mass live during the simulation.</p>
+          <div class="body-list" id="bodyList"></div>
+          <div class="editor" id="bodyEditor"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="notesModal">
+    <div class="modal">
+      <h2>Project notes</h2>
+      <p><strong>OrbitalLab</strong> uses <strong>Velocity Verlet integration</strong> (a symplectic integrator) to conserve total mechanical energy far better than Euler's method:</p>
+      <ul>
+        <li>x(t+dt) = x(t) + v(t)dt + ½a(t)dt²</li>
+        <li>Compute a(t+dt) from Newtonian gravity with small softening ε</li>
+        <li>v(t+dt) = v(t) + ½(a(t) + a(t+dt))dt</li>
+      </ul>
+      <div style="text-align:right; margin-top:12px;">
+        <button class="btn btn-primary" id="closeNotesBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('orbitCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const G = 1.0;
+    const SOFT2 = 0.02;
+    let running = true;
+    let simTime = 0;
+    let dt = 0.008;
+    let knob = 1.0;
+    let preset = 'two_body';
+    let bodies = [];
+    let selectedBody = 0;
+    let initialE = null;
+    let viewScale = 120;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function worldToScreen(wx, wy) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      return [rect.width * 0.5 + wx * viewScale, rect.height * 0.5 - wy * viewScale];
+    }
+
+    function computeAcc(list) {
+      const n = list.length;
+      const ax = new Array(n).fill(0);
+      const ay = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const dx = list[j].x - list[i].x;
+          const dy = list[j].y - list[i].y;
+          const r2 = dx * dx + dy * dy + SOFT2;
+          const invR3 = 1 / (r2 * Math.sqrt(r2));
+          const f = G * invR3;
+          ax[i] += f * list[j].m * dx;
+          ay[i] += f * list[j].m * dy;
+          ax[j] -= f * list[i].m * dx;
+          ay[j] -= f * list[i].m * dy;
+        }
+      }
+      return { ax, ay };
+    }
+
+    function energies() {
+      let ke = 0, pe = 0;
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        ke += 0.5 * b.m * (b.vx * b.vx + b.vy * b.vy);
+        for (let j = i + 1; j < bodies.length; j++) {
+          const c = bodies[j];
+          const r = Math.sqrt((c.x - b.x) ** 2 + (c.y - b.y) ** 2 + SOFT2);
+          pe -= (G * b.m * c.m) / r;
+        }
+      }
+      return { ke, pe, total: ke + pe };
+    }
+
+    function loadPreset(name, keepKnob = false) {
+      preset = name;
+      simTime = 0;
+      if (!keepKnob) {
+        knob = 1.0;
+        document.getElementById('knobRange').value = 1.0;
+        document.getElementById('knobNum').value = 1.0;
+      }
+
+      const tag = document.getElementById('hudTag');
+      const desc = document.getElementById('labDesc');
+
+      if (name === 'two_body') {
+        tag.textContent = 'Two-body orbit';
+        desc.textContent = 'Sweep launch speed (× v₀): 1.00 is circular, <1.00 elliptical, ≥1.41 escapes.';
+        viewScale = 115;
+        const vCirc = Math.sqrt(G * 4.0 / 1.8);
+        bodies = [
+          { name: 'Star', m: 4.0, r: 12, color: '#fbbf24', x: 0, y: 0, vx: 0, vy: 0, trail: [] },
+          { name: 'Planet', m: 0.05, r: 5.5, color: '#38bdf8', x: 1.8, y: 0, vx: 0, vy: vCirc * knob, trail: [] }
+        ];
+      } else if (name === 'slingshot') {
+        tag.textContent = 'Gravitational slingshot';
+        desc.textContent = 'Sweep probe launch speed to watch the gravity assist deflect and accelerate it.';
+        viewScale = 95;
+        bodies = [
+          { name: 'Planet', m: 2.8, r: 11, color: '#2dd4bf', x: 0, y: 0.2, vx: 0.45, vy: 0, trail: [] },
+          { name: 'Probe', m: 0.01, r: 4.5, color: '#f8fafc', x: -2.6, y: -0.75, vx: 1.45 * knob, vy: 0.22, trail: [] }
+        ];
+      } else if (name === 'figure8') {
+        tag.textContent = 'Three-body figure-8';
+        desc.textContent = 'A famous periodic orbit; nudge the speed slightly off 1.00 to watch chaos unfold.';
+        viewScale = 155;
+        bodies = [
+          { name: 'Body A', m: 1, r: 6.5, color: '#38bdf8', x: 0.97000436, y: -0.24308753, vx: 0.466203685 * knob, vy: 0.43236573 * knob, trail: [] },
+          { name: 'Body B', m: 1, r: 6.5, color: '#fbbf24', x: -0.97000436, y: 0.24308753, vx: 0.466203685 * knob, vy: 0.43236573 * knob, trail: [] },
+          { name: 'Body C', m: 1, r: 6.5, color: '#fb7185', x: 0, y: 0, vx: -0.93240737 * knob, vy: -0.86473146 * knob, trail: [] }
+        ];
+      } else if (name === 'binary') {
+        tag.textContent = 'Binary star + planet';
+        desc.textContent = 'Two orbiting stars perturb an outer planet. Adjust planet speed scale.';
+        viewScale = 90;
+        bodies = [
+          { name: 'Star A', m: 2.2, r: 9.5, color: '#fbbf24', x: -0.8, y: 0, vx: 0, vy: -0.82, trail: [] },
+          { name: 'Star B', m: 2.2, r: 9.5, color: '#fb7185', x: 0.8, y: 0, vx: 0, vy: 0.82, trail: [] },
+          { name: 'Planet', m: 0.03, r: 5, color: '#38bdf8', x: 0, y: 2.6, vx: -1.3 * knob, vy: 0, trail: [] }
+        ];
+      } else {
+        tag.textContent = 'Chaotic 3-body system';
+        desc.textContent = 'Equal masses with no symmetry—small changes create wildly different trajectories.';
+        viewScale = 110;
+        bodies = [
+          { name: 'Alpha', m: 1.4, r: 7.5, color: '#38bdf8', x: -1.2, y: -0.4, vx: 0.35 * knob, vy: 0.55, trail: [] },
+          { name: 'Beta', m: 1.4, r: 7.5, color: '#fbbf24', x: 1.1, y: -0.2, vx: -0.45, vy: 0.4, trail: [] },
+          { name: 'Gamma', m: 1.4, r: 7.5, color: '#fb7185', x: 0.1, y: 1.1, vx: 0.1, vy: -0.95 * knob, trail: [] }
+        ];
+      }
+
+      const { ax, ay } = computeAcc(bodies);
+      bodies.forEach((b, i) => { b.ax = ax[i]; b.ay = ay[i]; });
+      initialE = energies().total;
+      selectedBody = 0;
+      renderBodyList();
+      renderBodyEditor();
+    }
+
+    function stepVerlet() {
+      for (const b of bodies) {
+        b.x += b.vx * dt + 0.5 * b.ax * dt * dt;
+        b.y += b.vy * dt + 0.5 * b.ay * dt * dt;
+      }
+      const { ax, ay } = computeAcc(bodies);
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        b.vx += 0.5 * (b.ax + ax[i]) * dt;
+        b.vy += 0.5 * (b.ay + ay[i]) * dt;
+        b.ax = ax[i];
+        b.ay = ay[i];
+        b.trail.push([b.x, b.y]);
+        if (b.trail.length > 260) b.trail.shift();
+      }
+      simTime += dt;
+    }
+
+    function drawArrow(x1, y1, dx, dy, color) {
+      const len = Math.hypot(dx, dy);
+      if (len < 2) return;
+      const x2 = x1 + dx, y2 = y1 + dy;
+      const ang = Math.atan2(dy, dx);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      const ah = 5;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - ah * Math.cos(ang - 0.5), y2 - ah * Math.sin(ang - 0.5));
+      ctx.lineTo(x2 - ah * Math.cos(ang + 0.5), y2 - ah * Math.sin(ang + 0.5));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function draw() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      const showTrails = document.getElementById('showTrails').checked;
+      const showVel = document.getElementById('showVel').checked;
+      const showAcc = document.getElementById('showAcc').checked;
+
+      if (showTrails) {
+        for (const b of bodies) {
+          if (b.trail.length < 2) continue;
+          for (let i = 1; i < b.trail.length; i++) {
+            const alpha = (i / b.trail.length) * 0.75;
+            const [x1, y1] = worldToScreen(b.trail[i - 1][0], b.trail[i - 1][1]);
+            const [x2, y2] = worldToScreen(b.trail[i][0], b.trail[i][1]);
+            ctx.strokeStyle = b.color;
+            ctx.globalAlpha = alpha;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      for (const b of bodies) {
+        const [sx, sy] = worldToScreen(b.x, b.y);
+        if (showVel) drawArrow(sx, sy, b.vx * 28, -b.vy * 28, '#2dd4bf');
+        if (showAcc) drawArrow(sx, sy, b.ax * 14, -b.ay * 14, '#fb7185');
+
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(sx, sy, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const e = energies();
+      document.getElementById('hudTime').textContent = `t = ${simTime.toFixed(2)} s`;
+      document.getElementById('keVal').textContent = e.ke.toFixed(3);
+      document.getElementById('peVal').textContent = e.pe.toFixed(3);
+      document.getElementById('teVal').textContent = e.total.toFixed(3);
+      const drift = initialE ? ((e.total - initialE) / Math.abs(initialE)) * 100 : 0;
+      document.getElementById('driftVal').textContent = `${drift >= 0 ? '+' : ''}${drift.toFixed(3)}%`;
+    }
+
+    function loop() {
+      if (running) {
+        for (let k = 0; k < 3; k++) stepVerlet();
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function renderBodyList() {
+      const list = document.getElementById('bodyList');
+      list.innerHTML = '';
+      bodies.forEach((b, i) => {
+        const div = document.createElement('div');
+        div.className = 'body-item' + (i === selectedBody ? ' active' : '');
+        div.innerHTML = `<span><span class="swatch" style="background:${b.color}"></span><strong>${b.name}</strong></span><span style="font-family:monospace;font-size:12px;">m = ${b.m.toFixed(2)}</span>`;
+        div.addEventListener('click', () => { selectedBody = i; renderBodyList(); renderBodyEditor(); });
+        list.appendChild(div);
+      });
+    }
+
+    function renderBodyEditor() {
+      const ed = document.getElementById('bodyEditor');
+      const b = bodies[selectedBody];
+      if (!b) return;
+      ed.innerHTML = `
+        <h3>Edit ${b.name}</h3>
+        <div class="control">
+          <div class="control-label"><span>Mass</span><span class="unit">units</span></div>
+          <div class="slider-row">
+            <input type="range" id="bMassR" min="0.01" max="8" step="0.05" value="${b.m}" />
+            <input type="number" id="bMassN" min="0.01" max="8" step="0.05" value="${b.m}" />
+          </div>
+        </div>
+      `;
+      const r = document.getElementById('bMassR');
+      const n = document.getElementById('bMassN');
+      const sync = (v) => {
+        const m = parseFloat(v);
+        if (Number.isNaN(m)) return;
+        b.m = m; r.value = m; n.value = m;
+        initialE = energies().total;
+        renderBodyList();
+      };
+      r.addEventListener('input', e => sync(e.target.value));
+      n.addEventListener('input', e => sync(e.target.value));
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('labPane').style.display = btn.dataset.tab === 'lab' ? 'block' : 'none';
+        document.getElementById('bodiesPane').style.display = btn.dataset.tab === 'bodies' ? 'block' : 'none';
+      });
+    });
+
+    function bindKnob(rId, nId) {
+      const r = document.getElementById(rId);
+      const n = document.getElementById(nId);
+      const sync = (v) => {
+        const val = parseFloat(v);
+        if (Number.isNaN(val)) return;
+        knob = val; r.value = val; n.value = val;
+        loadPreset(preset, true);
+      };
+      r.addEventListener('input', e => sync(e.target.value));
+      n.addEventListener('input', e => sync(e.target.value));
+    }
+    bindKnob('knobRange', 'knobNum');
+
+    function bindDt(rId, nId) {
+      const r = document.getElementById(rId);
+      const n = document.getElementById(nId);
+      const sync = (v) => {
+        const val = parseFloat(v);
+        if (Number.isNaN(val)) return;
+        dt = val; r.value = val; n.value = val;
+      };
+      r.addEventListener('input', e => sync(e.target.value));
+      n.addEventListener('input', e => sync(e.target.value));
+    }
+    bindDt('dtRange', 'dtNum');
+
+    document.getElementById('presetSelect').addEventListener('change', e => loadPreset(e.target.value));
+    document.getElementById('resetBtn').addEventListener('click', () => loadPreset(preset, true));
+    document.getElementById('clearTrailsBtn').addEventListener('click', () => bodies.forEach(b => b.trail = []));
+    document.getElementById('pauseBtn').addEventListener('click', (e) => {
+      running = !running;
+      e.target.textContent = running ? 'Pause' : 'Play';
+      const b = document.getElementById('statusBadge');
+      b.textContent = running ? 'Running' : 'Paused';
+      b.classList.toggle('paused', !running);
+    });
+
+    const modal = document.getElementById('notesModal');
+    document.getElementById('notesBtn').addEventListener('click', () => modal.classList.add('open'));
+    document.getElementById('closeNotesBtn').addEventListener('click', () => modal.classList.remove('open'));
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+    window.addEventListener('resize', resize);
+    resize();
+    loadPreset('two_body');
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
